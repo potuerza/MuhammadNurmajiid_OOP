@@ -77,6 +77,7 @@ import com.badlogic.gdx.graphics.Color;
         @Override
         public void update(float delta) {
             this.y -= speed * delta;
+            super.update(delta);
         }
 
         @Override

@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CollisionReferee {
+    private int defeatCounter = 0;
+    private int itemDropCount = 0;
 
     public void resolveCollisions(Player player, List<GameObject> entities, BulletManager bulletManager) {
         if (player == null || entities == null || bulletManager == null) return;
@@ -28,10 +30,19 @@ public class CollisionReferee {
                         boolean defeated = enemy.takeDamage(bullet.getDamage());
                         if (defeated) {
                             player.addScore(enemy.getScoreValue());
-                            Item drop = EntityFactory.createItem(enemy.getX(), enemy.getY(), ItemType.POWER);
-                            newDrops.add(drop);
-                            System.out.println("[CollisionReferee] Defeated " + enemy.getName() + "! Dropped POWER item at (" + enemy.getX() + ", " + enemy.getY() + ")");
+                            ItemType dropType = null;
+                            if (enemy.getItemDrop() != null) {
+                                dropType = enemy.getItemDrop();
+                            } else if (defeatCounter++ % 3 == 0) {
+                                dropType = (itemDropCount++ % 2 == 0) ? ItemType.POWER : ItemType.POINT;
+                            }
+                            if (dropType != null) {
+                                Item drop = EntityFactory.createItem(enemy.getX(), enemy.getY(), dropType);
+                                newDrops.add(drop);
+                                System.out.println("[CollisionReferee] Defeated " + enemy.getName() + "! Dropped " + dropType + " item at (" + enemy.getX() + ", " + enemy.getY() + ")");
+                            }
                         }
+
                         bullet.destroy(); // Mark bullet for recycling by BulletManager
                     }
                 }
@@ -39,8 +50,7 @@ public class CollisionReferee {
         }
 
         // 2. Mediator checks Enemy Bullets vs Player (Core Hitbox vs Graze Hitbox)
-        List<Bullet> currentEnemyBullets = new ArrayList<>(bulletManager.getActiveEnemyBullets());
-        for (Bullet bullet : currentEnemyBullets) {
+        for (Bullet bullet : bulletManager.getActiveEnemyBullets()) {
             if (bullet.isDestroyed()) continue;
 
             if (!player.isDestroyed()) {
@@ -72,7 +82,7 @@ public class CollisionReferee {
                     System.out.println("[CollisionReferee] Player collected item: " + item.getItemType());
                     player.collectItem(item);
                 }
-            } else if (entity instanceof Enemy enemy) {
+            } else if (entity instanceof Enemy enemy && enemy.isCollidable()) {
                 if (player.getCoreHitbox().overlaps(enemy.getCoreHitbox())) {
                     if (!player.isInvulnerable()) {
                         System.out.println("[CollisionReferee] CORE COLLISION! Player collided with " + enemy.getName() + "!");

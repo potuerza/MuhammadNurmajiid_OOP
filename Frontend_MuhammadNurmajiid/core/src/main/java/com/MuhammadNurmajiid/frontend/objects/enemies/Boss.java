@@ -12,23 +12,44 @@ import com.MuhammadNurmajiid.frontend.objects.patterns.entityStrategy.FixedMovem
 import com.badlogic.gdx.graphics.Color;
 
 public class Boss extends Enemy {
-    private float collisionCooldown;
-    private ShootingPattern shootingPattern = new SpreadShot(200f, 3, 30f);
-
-
     public Boss(String name, int hp) {
         super(380, 400, 64, 64, Color.BLUE, name, hp, 5000L);
-        // TODO (2 points): Inject default Boss strategies via setters
         setShootingPattern(new SpreadShot(200f, 3, 30f));
         setMovementPattern(new FixedMovement());
-        // 1. Set Shooting Pattern as SpreadShot with speed 200f, 3 bullets, and 30f spreadAngleDegrees.
-        // 2. Set Movement Pattern as FixedMovement.
     }
 
     public Boss(float x, float y, String name, int hp) {
         super(x, y, 64, 64, Color.BLUE, name, hp, 5000L);
         setShootingPattern(new SpreadShot(200f, 3, 30f));
         setMovementPattern(new FixedMovement());
-        // TODO (2 points): Perform the same strategy injection in the custom coordinate constructor
     }
+
+    private boolean survivesAtZeroHp = false;
+
+
+    public void setLife(int life) {
+        this.hp = Math.max(0, life);
+        this.maxHp = this.hp;
+    }
+
+    @Override
+    public boolean takeDamage(int damage) {
+        if (!damageable) {
+            return false;
+        }
+        if (!survivesAtZeroHp) {
+            return super.takeDamage(damage);
+        }
+        this.hp = Math.max(0, this.hp - damage);
+        System.out.println(name + " took " + damage + " damage! HP: " + this.hp + "/" + this.maxHp);
+        return false;
+    }
+
+
+    public boolean isSurvivesAtZeroHp() { return survivesAtZeroHp; }
+    public void setSurvivesAtZeroHp(boolean survivesAtZeroHp) { this.survivesAtZeroHp = survivesAtZeroHp; }
+
+
 }
+
+

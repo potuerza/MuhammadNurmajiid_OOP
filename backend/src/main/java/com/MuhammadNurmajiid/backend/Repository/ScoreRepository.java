@@ -1,8 +1,7 @@
-package com.MuhammadNurmajiid.backend.Repository;
-
-// ScoreRepository.java
+package com.MuhammadNurmajiid.backend.repository;
 
 import com.MuhammadNurmajiid.backend.model.Score;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -16,5 +15,5 @@ public interface ScoreRepository extends JpaRepository<Score, UUID> {
     List<Score> findAllByOrderByCreatedAtDesc();
 
     @Query("SELECT s FROM Score s ORDER BY s.point DESC")
-    List<Score> findTopScores(Integer limit);
+    List<Score> findTopScores(Pageable pageable);
 }

@@ -3,6 +3,13 @@ package com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy;
 import com.MuhammadNurmajiid.frontend.objects.patterns.ShootingPattern;
 import com.MuhammadNurmajiid.frontend.systems.BulletManager;
 
+
+/**
+ * AlternatingRingShot (Strategy Pattern - ShootingPattern)
+ *
+ * Emits multi-layered concentric rings with staggered angular phase shifts and
+ * alternating colors. Faithful to Touhou 6 ECL Sub12 & Sub13 used in Rumia's Non-Spell attacks.
+ */
 public class AlternatingRingShot implements ShootingPattern {
     private float baseSpeed;
     private int bulletCountPerRing;
@@ -10,7 +17,7 @@ public class AlternatingRingShot implements ShootingPattern {
     private int ringLayers;
     private float speedStep;
     private float rotationOffset = 0f;
-    private float rotationSpeed = 0f;
+    private float rotationSpeed = 0f; // Continuous rotation angle per execution
 
     public AlternatingRingShot(float baseSpeed, int bulletCountPerRing, int damage, int ringLayers, float speedStep) {
         this.baseSpeed = baseSpeed;
@@ -53,11 +60,16 @@ public class AlternatingRingShot implements ShootingPattern {
         rotationOffset = (rotationOffset + rotationSpeed) % 360f;
     }
 
-    public void setRotationSpeed(float rotationSpeed) { this.rotationSpeed = rotationSpeed; }
+    public void setRotationSpeed(float rotationSpeed) {
+        this.rotationSpeed = rotationSpeed;
+    }
+
     public float getBaseSpeed() { return baseSpeed; }
     public void setBaseSpeed(float baseSpeed) { this.baseSpeed = baseSpeed; }
+
     public int getBulletCountPerRing() { return bulletCountPerRing; }
     public void setBulletCountPerRing(int count) { this.bulletCountPerRing = count; }
+
     public int getDamage() { return damage; }
     public void setDamage(int damage) { this.damage = damage; }
 }

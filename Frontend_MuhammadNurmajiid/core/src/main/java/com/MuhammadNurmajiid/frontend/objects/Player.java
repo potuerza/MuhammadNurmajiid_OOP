@@ -1,20 +1,11 @@
 package com.MuhammadNurmajiid.frontend.objects;
 
-import com.MuhammadNurmajiid.frontend.objects.patterns.bulletStrategy.HomingBulletMovement;
-import com.MuhammadNurmajiid.frontend.objects.patterns.entityStrategy.FixedMovement;
-import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.CompositeShootingPattern;
-import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.FrontShot;
-import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.SideShot;
-import com.MuhammadNurmajiid.frontend.systems.AudioManager;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
-
 import com.MuhammadNurmajiid.frontend.observers.GameObserver;
 import com.MuhammadNurmajiid.frontend.objects.bullets.Bullet;
 import com.MuhammadNurmajiid.frontend.objects.enemies.Boss;
@@ -23,23 +14,23 @@ import com.MuhammadNurmajiid.frontend.objects.enemies.Fairy;
 import com.MuhammadNurmajiid.frontend.objects.item.Item;
 import com.MuhammadNurmajiid.frontend.objects.item.ItemType;
 import com.MuhammadNurmajiid.frontend.objects.patterns.ShootingPattern;
+import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.FrontShot;
 import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.SpreadShot;
+import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.SideShot;
+import com.MuhammadNurmajiid.frontend.objects.patterns.shootingStrategy.CompositeShootingPattern;
+import com.MuhammadNurmajiid.frontend.objects.patterns.bulletStrategy.HomingBulletMovement;
+import com.MuhammadNurmajiid.frontend.objects.patterns.entityStrategy.EntityMovementPattern;
+import com.MuhammadNurmajiid.frontend.objects.patterns.entityStrategy.FixedMovement;
 import com.MuhammadNurmajiid.frontend.systems.AssetManager;
 import com.MuhammadNurmajiid.frontend.systems.BulletManager;
 import com.MuhammadNurmajiid.frontend.systems.EntityFactory;
+import com.MuhammadNurmajiid.frontend.systems.AudioManager;
 
 import java.util.ArrayList;
 import java.util.List;
 
+
 public class Player extends EntityShooter {
-    private float shootCooldown = 5f / 60f; // 5 frames at 60 FPS (12 shots/sec)
-    private float shootTimer = shootCooldown;
-    private float homingCooldown = 30f / 60f; // 30 frames (0.5s) or 15 frames (0.25s)
-    private float homingShootTimer = homingCooldown;
-
-    private ShootingPattern mainShootingPattern;
-    private ShootingPattern sideShootingPattern;
-
     private String name;
     private int hp;
     private int lives = 3;
@@ -48,7 +39,16 @@ public class Player extends EntityShooter {
     private long score;
     private int grazeCount = 0;
     private boolean focused = false;
-    private float invulnerableTimer = 0f;
+
+
+
+    private float shootCooldown = 5f / 60f; // Authentic Touhou 6 EoSD: 5 frames at 60 FPS (12 shots/sec = 0.0833s)
+    private float shootTimer = shootCooldown;
+    private float homingCooldown = 30f / 60f; // Authentic Touhou 6 EoSD: 30 frames (0.5s) or 15 frames (0.25s)
+    private float homingShootTimer = homingCooldown;
+
+    private ShootingPattern mainShootingPattern;
+    private ShootingPattern sideShootingPattern;
 
     private int currentDir = 0; // -1: Left, 0: Idle, 1: Right
 
@@ -56,25 +56,129 @@ public class Player extends EntityShooter {
     private List<GameObserver> observers = new ArrayList<>();
 
     public Player(String name, int hp, int power, int spellCards) {
-        super(200, 50, 32, 48, 200f, Color.RED);
-        setMovementPattern(new FixedMovement());
-        updatePowerStrategy();
+        super(200, 50, 32, 48, 240f, Color.RED);
         this.name = name;
         this.hp = hp;
         this.power = power;
         this.spellCards = spellCards;
         this.score = 0;
+        setMovementPattern(new FixedMovement());
+        updatePowerStrategy();
     }
 
     public Player(float x, float y, String name, int hp, int power, int spellCards) {
-        super(x, y, 32, 48, 200f, Color.RED);
-        setMovementPattern(new FixedMovement());
-        updatePowerStrategy();
+        super(x, y, 32, 48, 240f, Color.RED);
         this.name = name;
         this.hp = hp;
         this.power = power;
         this.spellCards = spellCards;
         this.score = 0;
+        setMovementPattern(new FixedMovement());
+        updatePowerStrategy();
+    }
+
+    public Player(float x, float y, String name, int hp, int power, int spellCards,
+                  ShootingPattern shootingPattern, EntityMovementPattern movementPattern) {
+        super(x, y, 32, 48, 240f, Color.RED, shootingPattern, movementPattern);
+        this.name = name;
+        this.hp = hp;
+        this.power = power;
+        this.spellCards = spellCards;
+        this.score = 0;
+        if (shootingPattern == null) {
+            updatePowerStrategy();
+        } else {
+            this.mainShootingPattern = shootingPattern;
+        }
+    }
+
+    // Dynamic Strategy Swapping based on Player Power Level & Focus Mode (Shift key)
+    public void updatePowerStrategy() {
+        float spreadAngle = focused ? 4f : 18f;     // Narrow stream in Focus Mode (4° vs 18°)
+        float dualSpreadAngle = focused ? 3f : 12f; // Narrow stream in Focus Mode (3° vs 12°)
+
+        // Authentic Touhou 6 EoSD Side Shot Positions & Angles:
+        // Unfocused: +/-24px horizontal offset, -16px vertical, launched outward at 120° / 60° (flared V-shape)
+        // Focused:   +/-8px horizontal offset, +16px vertical, launched forward at 100° / 80° (tight focus)
+        float sideHOffset = focused ? 8f : 24f;
+        float sideVOffset = focused ? 16f : -16f;
+        float leftAngle = focused ? 100f : 120f;
+        float rightAngle = focused ? 80f : 60f;
+
+        // Authentic Touhou 6 EoSD Speed: Normal = 720 px/s (12 px/f), Homing = 600 px/s (10 px/f)
+        float normalSpeed = 720f;
+        float homingSpeed = 500f;
+
+        // Authentic Touhou 6 (EoSD) 9-Rank Power System from BulletData.cpp (g_CharacterPowerDataReimuA):
+        if (power < 8) {
+            // Rank 1 (Power 0 - 7): 1 Center Straight Amulet
+            mainShootingPattern = new FrontShot(normalSpeed, 48);
+            sideShootingPattern = null;
+            homingCooldown = 30f / 60f;
+        } else if (power < 16) {
+            // Rank 2 (Power 8 - 15): 1 Center Straight Amulet + 2 Side Homing Amulets (Cadence: every 30 frames / 0.5s)
+            mainShootingPattern = new FrontShot(normalSpeed, 48);
+            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true,
+                new HomingBulletMovement(360f), "bullet_amulet_homing");
+            homingCooldown = 30f / 60f;
+        } else if (power < 32) {
+            // Rank 3 (Power 16 - 31): 2 Center Straight Amulets (spaced 8px) + 2 Side Homing Amulets (Cadence: 30 frames)
+            mainShootingPattern = new SpreadShot(normalSpeed, 2, dualSpreadAngle, 30, 8f, null, null, null);
+            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true,
+                new HomingBulletMovement(360f), "bullet_amulet_homing");
+            homingCooldown = 30f / 60f;
+        } else if (power < 48) {
+            // Rank 4 (Power 32 - 47): 3 Center Spread Amulets + 2 Side Homing Amulets (Cadence: 30 frames)
+            mainShootingPattern = new SpreadShot(normalSpeed, 3, spreadAngle, 26);
+            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true,
+                new HomingBulletMovement(360f), "bullet_amulet_homing");
+            homingCooldown = 30f / 60f;
+        } else if (power < 64) {
+            // Rank 5 (Power 48 - 63): 3 Center Spread Amulets + 2 Side Homing Amulets (Cadence accelerated to 15 frames / 0.25s!)
+            mainShootingPattern = new SpreadShot(normalSpeed, 3, spreadAngle, 26);
+            sideShootingPattern = new SideShot(homingSpeed, 12, sideHOffset, sideVOffset, leftAngle, rightAngle, true,
+                new HomingBulletMovement(360f), "bullet_amulet_homing");
+            homingCooldown = 15f / 60f;
+        } else if (power < 80) {
+            // Rank 6 (Power 64 - 79): 3 Center Spread Amulets + 4 Side Homing Amulets (Cadence: 15 frames)
+            mainShootingPattern = new SpreadShot(normalSpeed, 3, spreadAngle, 26);
+            sideShootingPattern = new CompositeShootingPattern(
+                new SideShot(homingSpeed, 9, sideHOffset, sideVOffset, leftAngle, rightAngle, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing"),
+                new SideShot(homingSpeed, 12, sideHOffset + 4f, sideVOffset, leftAngle + 30f, rightAngle - 30f, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing")
+            );
+            homingCooldown = 15f / 60f;
+        } else if (power < 128) {
+            // Rank 7 & 8 (Power 80 - 127): 3 Center Spread Amulets + 4 Side Homing Amulets (Cadence: 15 frames)
+            mainShootingPattern = new SpreadShot(normalSpeed, 3, spreadAngle, 26);
+            sideShootingPattern = new CompositeShootingPattern(
+                new SideShot(homingSpeed, 8, sideHOffset, sideVOffset, leftAngle - 10f, rightAngle + 10f, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing"),
+                new SideShot(homingSpeed, 8, sideHOffset + 4f, sideVOffset, leftAngle + 10f, rightAngle - 10f, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing")
+            );
+            homingCooldown = 15f / 60f;
+        } else {
+            // Rank 9 (Power 128 MAX): 4 Center Spread Amulets (Spaced) + 6 Side Homing Amulets (Cadence: 15 frames)
+            mainShootingPattern = new SpreadShot(normalSpeed, 4, spreadAngle * 1.2f, 24, 16f, null, null, null);
+            sideShootingPattern = new CompositeShootingPattern(
+                new SideShot(homingSpeed, 8, sideHOffset, sideVOffset, leftAngle - 10f, rightAngle + 10f, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing"),
+                new SideShot(homingSpeed, 8, sideHOffset + 4f, sideVOffset, leftAngle + 10f, rightAngle - 10f, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing"),
+                new SideShot(homingSpeed, 8, sideHOffset + 8f, sideVOffset, leftAngle + 30f, rightAngle - 30f, true,
+                    new HomingBulletMovement(360f), "bullet_amulet_homing")
+            );
+            homingCooldown = 15f / 60f;
+        }
+
+        // Keep this.shootingPattern complete so EntityShooter and observers see the full pattern
+        if (sideShootingPattern != null) {
+            setShootingPattern(new CompositeShootingPattern(mainShootingPattern, sideShootingPattern));
+        } else {
+            setShootingPattern(mainShootingPattern);
+        }
     }
 
     // Touhou Hitboxes: Graze Hitbox is full sprite size (32x48), Core Hitbox is small centered dot (8x8)
@@ -95,10 +199,10 @@ public class Player extends EntityShooter {
             // Immediately notify initial state
             observer.onScoreChanged(score);
             observer.onHpChanged(hp);
-            observer.onLivesChanged(lives);
             observer.onSpellCardsChanged(spellCards);
             observer.onPowerChanged(power);
             observer.onGrazeChanged(grazeCount);
+            observer.onLivesChanged(lives);
         }
     }
 
@@ -114,10 +218,6 @@ public class Player extends EntityShooter {
         for (GameObserver obs : observers) obs.onHpChanged(hp);
     }
 
-    public void notifyLivesChanged() {
-        for (GameObserver obs : observers) obs.onLivesChanged(lives);
-    }
-
     private void notifySpellCardsChanged() {
         for (GameObserver obs : observers) obs.onSpellCardsChanged(spellCards);
     }
@@ -130,6 +230,12 @@ public class Player extends EntityShooter {
         for (GameObserver obs : observers) obs.onGrazeChanged(grazeCount);
     }
 
+    public void notifyLivesChanged() {
+        for (GameObserver obs : observers) obs.onLivesChanged(lives);
+    }
+
+    private float invulnerableTimer = 0f;
+
     public boolean isInvulnerable() {
         return invulnerableTimer > 0f;
     }
@@ -137,117 +243,23 @@ public class Player extends EntityShooter {
     public float getInvulnerableTimer() {
         return invulnerableTimer;
     }
-
-    // TODO (6 points): Implement Dynamic Strategy Swapping on Player Reimu
-    public void updatePowerStrategy() {
-        float spreadAngle = focused ? 4f : 18f;
-        float dualSpreadAngle = focused ? 3f : 12f;
-        float sideHOffset = focused ? 8f : 24f;
-        float sideVOffset = focused ? 16f : -16f;
-        float leftAngle = focused ? 100f : 120f;
-        float rightAngle = focused ? 80f : 60f;
-
-        float normalSpeed = 720f;
-        float homingSpeed = 500f;
-
-        // 2. Evaluate player power ranks (Authentic Touhou 6 EoSD Power Ranks):
-        if (power < 8) {
-            // Rank 1 (Power 0 - 7): 1 Center Straight Shot
-            // TODO: Set Main Shooting Pattern as FrontShot with normalSpeed and DMG 48
-            // TODO: Set Side Shooting Pattern as null
-            mainShootingPattern = (new FrontShot(normalSpeed, 48));
-            sideShootingPattern = null;
-            homingCooldown = 30f / 60f;
-        } else if (power < 16) {
-            // Rank 2 (Power 8 - 15): 1 Center Straight Shot + 2 Homing Flank Amulets (Homing SideShot)
-            mainShootingPattern = new FrontShot(normalSpeed, 48);
-            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true, new HomingBulletMovement(360f),  "bullet_amulet_homing");
-            // TODO: Set Main Shooting Pattern as FrontShot with normalSpeed and DMG 48
-            // TODO: Set Side Shooting Pattern as SideShot with homingSpeed, DMG 14, offsets (sideHOffset, sideVOffset), angles (leftAngle, rightAngle), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 30f / 60f;
-        } else if (power < 32) {
-            // Rank 3 (Power 16 - 31): 2 Tightly Spaced Center Straight Shots + 2 Homing Flank Amulets
-            mainShootingPattern = new SpreadShot(normalSpeed, 2, dualSpreadAngle, 30, 8f, null, null, null);
-            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true, new HomingBulletMovement(360f),  "bullet_amulet_homing");
-            // TODO: Set Main Shooting Pattern as SpreadShot with normalSpeed, 2 bullets, angle dualSpreadAngle, DMG 30, horizontalSpacing 8f, and null for movementPattern, target, and spriteKey
-            // TODO: Set Side Shooting Pattern as SideShot with homingSpeed, DMG 14, offsets (sideHOffset, sideVOffset), angles (leftAngle, rightAngle), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 30f / 60f;
-        } else if (power < 48) {
-            // Rank 4 (Power 32 - 47): 3 Center Fan Spread Shots + 2 Homing Flank Amulets
-            mainShootingPattern = new SpreadShot(normalSpeed, 3, dualSpreadAngle, 26 ,null );
-            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true, new HomingBulletMovement(360f),  "bullet_amulet_homing");
-            // TODO: Set Main Shooting Pattern as SpreadShot with normalSpeed, 3 bullets, angle spreadAngle, and DMG 26
-            // TODO: Set Side Shooting Pattern as SideShot with homingSpeed, DMG 14, offsets (sideHOffset, sideVOffset), angles (leftAngle, rightAngle), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 30f / 60f;
-        } else if (power < 64) {
-            // Rank 5 (Power 48 - 63): 3 Center Fan Spread Shots + Homing Amulets (Cadence accelerated to 15 frames / 0.25s!)
-            // TODO: Set Main Shooting Pattern as SpreadShot with normalSpeed, 3 bullets, angle spreadAngle, and DMG 26
-            mainShootingPattern = new SpreadShot(normalSpeed, 3, dualSpreadAngle, 26, null);
-            sideShootingPattern = new SideShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true, new HomingBulletMovement(360f),  "bullet_amulet_homing");
-            // TODO: Set Side Shooting Pattern as SideShot with homingSpeed, DMG 12, offsets (sideHOffset, sideVOffset), angles (leftAngle, rightAngle), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 15f / 60f;
-        } else if (power < 80) {
-            // Rank 6 (Power 64 - 79): 3 Center Fan Spread Shots + 4 Homing Amulets (Composite Pattern)
-            // TODO: Set Main Shooting Pattern as SpreadShot with normalSpeed, 3 bullets, angle spreadAngle, and DMG 26
-            // TODO: Set Side Shooting Pattern as CompositeShootingPattern with 2 SideShots:
-            mainShootingPattern = new SpreadShot(normalSpeed,3, dualSpreadAngle, 26, null);
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot(homingSpeed, 14, sideHOffset, sideVOffset, leftAngle, rightAngle, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot(homingSpeed, 12, sideHOffset +4f, sideVOffset, leftAngle +30f, rightAngle -30f, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-            //       1) SideShot with homingSpeed, DMG 9, offsets (sideHOffset, sideVOffset), angles (leftAngle, rightAngle), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            //       2) SideShot with homingSpeed, DMG 12, offsets (sideHOffset + 4f, sideVOffset), angles (leftAngle + 30f, rightAngle - 30f), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 15f / 60f;
-        } else if (power < 128) {
-            // Rank 7 & 8 (Power 80 - 127): 3 Center Fan Spread Shots + 4 Tightly Angled Homing Amulets
-            mainShootingPattern = new SpreadShot(normalSpeed,3, dualSpreadAngle, 26, null);
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot (homingSpeed, 8, sideHOffset, sideVOffset, leftAngle -10f, rightAngle +10f, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot (homingSpeed, 8, sideHOffset +4f, sideVOffset, leftAngle +30f, rightAngle -30f, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-            // TODO: Set Main Shooting Pattern as SpreadShot with normalSpeed, 3 bullets, angle spreadAngle, and DMG 26
-            // TODO: Set Side Shooting Pattern as CompositeShootingPattern with 2 SideShots:
-            //       1) SideShot with homingSpeed, DMG 8, offsets (sideHOffset, sideVOffset), angles (leftAngle - 10f, rightAngle + 10f), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            //       2) SideShot with homingSpeed, DMG 8, offsets (sideHOffset + 4f, sideVOffset), angles (leftAngle + 10f, rightAngle - 10f), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 15f / 60f;
-        } else {
-            // Rank 9 (Power 128 MAX): 4 Spaced Center Fan Spread Shots + 6 Maximum Homing Amulets
-            mainShootingPattern = new SpreadShot(normalSpeed,3, dualSpreadAngle, 26, null);
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot (homingSpeed, 8, sideHOffset, sideVOffset, leftAngle -10f, rightAngle +10f, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot (homingSpeed, 8, sideHOffset +4f, sideVOffset, leftAngle +30f, rightAngle -30f, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-            sideShootingPattern = new CompositeShootingPattern(new SpreadShot (homingSpeed, 8, sideHOffset +8f, sideVOffset, leftAngle +30f, rightAngle -30f, true, new HomingBulletMovement(360f),  "bullet_amulet_homing"));
-
-            // TODO: Set Main Shooting Pattern as SpreadShot with normalSpeed, 4 bullets, angle spreadAngle * 1.2f, DMG 24, horizontalSpacing 16f, and null for movementPattern, target, and spriteKey
-            // TODO: Set Side Shooting Pattern as CompositeShootingPattern with 3 SideShots:
-            //       1) SideShot with homingSpeed, DMG 8, offsets (sideHOffset, sideVOffset), angles (leftAngle - 10f, rightAngle + 10f), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            //       2) SideShot with homingSpeed, DMG 8, offsets (sideHOffset + 4f, sideVOffset), angles (leftAngle + 10f, rightAngle - 10f), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            //       3) SideShot with homingSpeed, DMG 8, offsets (sideHOffset + 8f, sideVOffset), angles (leftAngle + 30f, rightAngle - 30f), dualSides true; with bullet movement HomingBulletMovement having turnSpeed 360f; and sprite "bullet_amulet_homing"
-            homingCooldown = 15f / 60f;
-        }
-
-        // 3. Attach composite strategy to superclass EntityShooter attribute
-        if (sideShootingPattern != null) {
-            setShootingPattern(new CompositeShootingPattern(mainShootingPattern, sideShootingPattern));
-        } else {
-            setShootingPattern(mainShootingPattern);
-        }
-
-    }
-
-
     @Override
     public void update(float delta) {
-            super.update(delta); // Advances stateTime and movementPattern
-            shootTimer += delta;
-            homingShootTimer += delta;
+        super.update(delta); // Advances stateTime and movementPattern
+        shootTimer += delta;
+        homingShootTimer += delta;
 
-            if (shootTimer > 0.15f) {
-                shootTimer = shootCooldown;
-                homingShootTimer = homingCooldown;
-            }
-
-            if (invulnerableTimer > 0f) {
-                invulnerableTimer -= delta;
-                if (invulnerableTimer < 0f) invulnerableTimer = 0f;
-            }
+        // Authentic Touhou 6 (EoSD): When idle (> 0.15s / 9 frames), prime timers so next press fires frame 0 immediately
+        if (shootTimer > 0.15f) {
+            shootTimer = shootCooldown;
+            homingShootTimer = homingCooldown;
         }
 
+        if (invulnerableTimer > 0f) {
+            invulnerableTimer -= delta;
+            if (invulnerableTimer < 0f) invulnerableTimer = 0f;
+        }
+    }
 
     // Updates character animation state based on horizontal movement direction (dx)
     public void updateAnimationState(float dx) {
@@ -273,6 +285,7 @@ public class Player extends EntityShooter {
         }
     }
 
+
     // Command Pattern Movement execution with Playfield Clamping
     public void move(float dx, float dy) {
         this.x += dx * speed;
@@ -280,17 +293,12 @@ public class Player extends EntityShooter {
         clampToPlayfield();
     }
 
-    public void moveUp(float delta) { this.y += speed * delta; clampToPlayfield(); }
-    public void moveDown(float delta) { this.y -= speed * delta; clampToPlayfield(); }
-    public void moveLeft(float delta) { this.x -= speed * delta; clampToPlayfield(); }
-    public void moveRight(float delta) { this.x += speed * delta; clampToPlayfield(); }
-
     private void clampToPlayfield() {
-        // Playfield bounds: X: 32..416 (Width 384), Y: 16..560 (Height 544)
         float minX = 32;
         float maxX = 416 - width;
         float minY = 16;
-        float maxY = 560 - height;
+        float maxY = 464 - height;
+        // ... clamping logic remains the same ...
 
         if (x < minX) x = minX;
         if (x > maxX) x = maxX;
@@ -298,35 +306,45 @@ public class Player extends EntityShooter {
         if (y > maxY) y = maxY;
     }
 
+    // Command Pattern Bullet Shooting (The ZUN way: Player natively coordinates main and homing cadences)
     @Override
     public void shootBullet(BulletManager bulletManager) {
         if (bulletManager == null) return;
+
+        float originX = x + width / 2f - 8f;
+        float originY = y + height;
+
+        // 1. Center / Main Shot (Fires every 5 frames = 0.0833s)
         if (shootTimer >= shootCooldown) {
-            // TODO (2 points): On this line, check if mainShootingPattern is not null. If it is, call mainShootingPattern.execute(x + width / 2f - 8f, y + height, bulletManager, true). Then change the `if` below (which directly checks `shootingPattern != null`) to an `else if`
-            if (shootingPattern != null) {
-                shootingPattern.execute(x + width / 2f - 8f, y + height, bulletManager, true);
+            if (mainShootingPattern != null) {
+                mainShootingPattern.execute(originX, originY, bulletManager, true);
+            } else if (shootingPattern != null) {
+                shootingPattern.execute(originX, originY, bulletManager, true);
             } else {
-                bulletManager.spawnPlayerBullet(x + width / 2f - 8f, y + height, 0, 400f, 10 + power);
+                bulletManager.spawnPlayerBullet(originX, originY, 0, 400f, 10 + power);
             }
+            AudioManager.getInstance().playSound("sfx_shoot");
+
             shootTimer = 0f;
         }
 
-        // TODO (2 points): If sideShootingPattern is not null and homingShootTimer is greater than or equal to homingCooldown,
-        sideShootingPattern.execute(x + width / 8f, y + height, bulletManager, true);
-        homingShootTimer = 0;
-        // call sideShootingPattern.execute(x + width / 2f - 8f, y + height, bulletManager, true), then reset homingShootTimer to zero.
+        // 2. Side / Homing Shot (Fires every 30 frames = 0.5s or 15 frames = 0.25s)
+        if (sideShootingPattern != null && homingShootTimer >= homingCooldown) {
+            sideShootingPattern.execute(originX, originY, bulletManager, true);
+            homingShootTimer = 0f;
+        }
     }
 
-
+    // Command Pattern Bomb / Spell Card execution (Spirit Sign "Fantasy Seal" - 霊符「夢想封印」)
     public void useBomb(BulletManager bulletManager, List<GameObject> entities) {
         if (spellCards > 0) {
             spellCards--;
             invulnerableTimer = 5.0f; // 5 seconds invulnerability during Fantasy Seal!
             notifySpellCardsChanged();
             if (bulletManager != null) {
-                bulletManager.clearEnemyBullets(entities);
+                bulletManager.clearEnemyBullets(entities); // Clears all enemy bullets on screen & converts to drop items!
 
-                // Search for an active enemy target to chase (Boss or Fairy)
+                // Find active target enemy to home into (Boss or Fairy)
                 GameObject target = null;
                 if (entities != null) {
                     for (GameObject obj : entities) {
@@ -337,15 +355,14 @@ public class Player extends EntityShooter {
                     }
                 }
 
-                // TODO (2 points): Call spawnBombOrbs on bulletManager from Player center (x + width / 2f, y + height / 2f) with target and entities arguments
-            bulletManager.spawnBombOrbs(x + width / 2f, y + height / 2f, target, entities);
+                // Spawn 8 giant homing Fantasy Seal spirit orbs surrounding Reimu!
+                bulletManager.spawnBombOrbs(x + width / 2f, y + height / 2f, target, entities);
             }
             System.out.println(name + " unleashes SPELL CARD: Spirit Sign Fantasy Seal (霊符「夢想封印」)! All enemy bullets cleared & 8 homing orbs launched!");
         } else {
             System.out.println("No Spell Cards (Bombs) remaining!");
         }
     }
-
 
     public void useBomb(BulletManager bulletManager) {
         useBomb(bulletManager, null);
@@ -406,19 +423,20 @@ public class Player extends EntityShooter {
         System.out.println(name + " shoots " + target.getName() + " dealing " + damage + " DMG!");
         boolean defeated = target.takeDamage(damage);
         if (defeated) {
+            AudioManager.getInstance().playSound("sfx_enemy_die");
             addScore(target.getScoreValue());
         }
     }
 
     public void collectItem(Item item) {
         if (item.isDestroyed()) return;
-
+        AudioManager.getInstance().playSound("sfx_item");
         ItemType type = item.getItemTypeEnum();
         if (type != null) {
             switch (type) {
                 case POWER -> {
                     this.power += type.getPowerBonus();
-                    updatePowerStrategy();
+                    updatePowerStrategy(); // Dynamic Strategy Swap on Power Increase!
                     notifyPowerChanged();
                     addScore(item.getScoreValue());
                     System.out.println(name + " collected POWER item! Power increased to " + power);
@@ -443,7 +461,6 @@ public class Player extends EntityShooter {
                 }
             }
         } else {
-            AudioManager.getInstance().playSound("sfx_shoot");
             addScore(item.getScoreValue());
             System.out.println(name + " collected " + item.getItemType() + "!");
         }
@@ -458,7 +475,7 @@ public class Player extends EntityShooter {
     public void takeDamage(int damage, BulletManager bulletManager, List<GameObject> entities) {
         if (isInvulnerable() || isDestroyed()) {
             if (isInvulnerable()) {
-                System.out.println(name + " is INVULNERABLE! (0 damage taken)");
+                System.out.println(name + " is INVULNERABLE during Spell Card! (0 damage taken)");
             }
             return;
         }
@@ -477,7 +494,6 @@ public class Player extends EntityShooter {
     public void loseLife(BulletManager bulletManager, List<GameObject> entities) {
         this.lives--;
         notifyLivesChanged();
-        AudioManager.getInstance().playSound("sfx_enemy_die");
 
         if (bulletManager != null) {
             bulletManager.clearEnemyBullets();
@@ -503,8 +519,8 @@ public class Player extends EntityShooter {
         this.hp = 100;
         this.invulnerableTimer = 3.0f; // 3 seconds respawn invulnerability!
         this.power = Math.max(10, this.power - 16); // Touhou death penalty
-        updatePowerStrategy();
         this.spellCards = 3; // Reset bombs to 3 on respawn
+        updatePowerStrategy();
         notifyHpChanged();
         notifyPowerChanged();
         notifySpellCardsChanged();
@@ -513,8 +529,7 @@ public class Player extends EntityShooter {
     public void resetGame() {
         this.lives = 3;
         this.hp = 100;
-        this.power = 15;
-        updatePowerStrategy();
+        this.power = 0;
         this.spellCards = 3;
         this.score = 0;
         this.grazeCount = 0;
@@ -522,6 +537,7 @@ public class Player extends EntityShooter {
         this.x = 200;
         this.y = 50;
         this.invulnerableTimer = 3.0f;
+        updatePowerStrategy();
         notifyLivesChanged();
         notifyHpChanged();
         notifyPowerChanged();
@@ -556,7 +572,7 @@ public class Player extends EntityShooter {
     public void setFocused(boolean focused) {
         if (this.focused != focused) {
             this.focused = focused;
-            updatePowerStrategy();
+            updatePowerStrategy(); // Dynamic Strategy Swap: Narrows bullet stream in Focus Mode!
         }
     }
 
@@ -573,13 +589,11 @@ public class Player extends EntityShooter {
     }
 
     public int getPower() { return power; }
-
     public void setPower(int power) {
         this.power = power;
-        updatePowerStrategy();
+        updatePowerStrategy(); // Dynamic Strategy Swap on Power Setter!
         notifyPowerChanged();
     }
-
 
     public int getSpellCards() { return spellCards; }
     public void setSpellCards(int spellCards) {
@@ -589,10 +603,8 @@ public class Player extends EntityShooter {
 
     public long getScore() { return score; }
 
-
     public ShootingPattern getMainShootingPattern() { return mainShootingPattern; }
     public ShootingPattern getSideShootingPattern() { return sideShootingPattern; }
     public float getShootCooldown() { return shootCooldown; }
     public float getHomingCooldown() { return homingCooldown; }
-
 }

@@ -1,8 +1,8 @@
 package com.MuhammadNurmajiid.backend.controller;
 
-import com.MuhammadNurmajiid.backend.model.Score;
-import com.MuhammadNurmajiid.backend.Service.ScoreService;
 
+import com.MuhammadNurmajiid.backend.model.Score;
+import com.MuhammadNurmajiid.backend.service.ScoreService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,7 +43,7 @@ public class ScoreController {
     // GET /api/scores/leaderboard
     @GetMapping("/leaderboard")
     public  ResponseEntity<List<Score>> getLeaderboardByPoint(@RequestParam(defaultValue = "10") Integer
-                                                                      limit){
+            limit){
         List<Score> scores = scoreService.getLeaderboard(limit);
         return ResponseEntity.ok(scores);
     }

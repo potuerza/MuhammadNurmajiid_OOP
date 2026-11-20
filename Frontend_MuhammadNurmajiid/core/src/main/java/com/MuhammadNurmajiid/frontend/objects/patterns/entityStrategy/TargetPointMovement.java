@@ -19,10 +19,13 @@ public class TargetPointMovement implements EntityMovementPattern {
 
         float currentX = entity.getX();
         float currentY = entity.getY();
-        float dx = targetX - currentX;
-        float dy = targetY - currentY;
+
+        float dx = targetX - entity.getX();
+        float dy = targetY - entity.getY();
         float distance = (float) Math.sqrt(dx * dx + dy * dy);
 
+        // TODO: Step is the amount of steps the user have to take before arriving at the targetX or targetY
+        // TODO: If the destination requires less than 1 step, make sure the player immediately arrives at it instead of taking too much step.
         float step = delta * speed;
         if (distance <= step || distance < 1f) {
             entity.setX(targetX);
@@ -42,10 +45,12 @@ public class TargetPointMovement implements EntityMovementPattern {
 
     public float getTargetX() { return targetX; }
     public float getTargetY() { return targetY; }
+
     public void setTargetPoint(float targetX, float targetY) {
         this.targetX = targetX;
         this.targetY = targetY;
     }
+
     public float getSpeed() { return speed; }
     public void setSpeed(float speed) { this.speed = speed; }
 }

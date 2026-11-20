@@ -2,6 +2,7 @@ package com.MuhammadNurmajiid.frontend.objects.patterns.entityStrategy;
 
 import com.MuhammadNurmajiid.frontend.objects.GameObject;
 
+
 public class LinearEntityMovement implements EntityMovementPattern {
     private float vx;
     private float vy;

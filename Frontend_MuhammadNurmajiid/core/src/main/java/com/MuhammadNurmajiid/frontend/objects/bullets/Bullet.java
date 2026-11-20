@@ -12,13 +12,22 @@ import com.MuhammadNurmajiid.frontend.objects.patterns.bulletStrategy.HomingBull
 
 
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-
+import com.badlogic.gdx.math.Rectangle;
 
 
 public class Bullet extends GameObject {
     private  BulletType bulletType;
     private int damage;
     private BulletMovementPattern movementPattern;
+    private static final float PLAYER_SHOT_HITBOX = 12f;
+
+    public Rectangle getShotHitbox() {
+        if (!isPlayerBullet) {
+            return getCoreHitbox();
+        }
+        return new Rectangle(x + (width - PLAYER_SHOT_HITBOX) / 2f, y + (height - PLAYER_SHOT_HITBOX) / 2f,
+            PLAYER_SHOT_HITBOX, PLAYER_SHOT_HITBOX);
+    }
 
     float vx, vy;
     float angle = 90f;

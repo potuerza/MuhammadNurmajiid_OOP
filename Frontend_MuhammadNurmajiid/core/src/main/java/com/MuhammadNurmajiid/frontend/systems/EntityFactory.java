@@ -2,9 +2,9 @@ package com.MuhammadNurmajiid.frontend.systems;
 
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.MuhammadNurmajiid.frontend.objects.bullets.BulletType;
 import com.MuhammadNurmajiid.frontend.objects.Player;
 import com.MuhammadNurmajiid.frontend.objects.bullets.Bullet;
-import com.MuhammadNurmajiid.frontend.objects.bullets.BulletType;
 import com.MuhammadNurmajiid.frontend.objects.enemies.Boss;
 import com.MuhammadNurmajiid.frontend.objects.enemies.Fairy;
 import com.MuhammadNurmajiid.frontend.objects.item.Item;
@@ -12,17 +12,35 @@ import com.MuhammadNurmajiid.frontend.objects.item.ItemType;
 
 public class EntityFactory {
 
-    // Create a Player and assign the 'player_idle' animation from AssetManager
     public static Player createPlayer(float x, float y, String name, int hp, int power, int spellCards) {
+        Animation<TextureRegion> idleAnim = AssetManager.getInstance().getAnimation("player_idle");
         Player player = new Player(x, y, name, hp, power, spellCards);
-        Animation<TextureRegion> idleanim = AssetManager.getInstance().getAnimation("player_idle");
-        player.setAnimation(idleanim);
+        player.setAnimation(idleAnim);
         return player;
     }
 
-    // Create an Item and assign its sprite from AssetManager based on ItemType
+    public static Fairy createFairy(float x, float y, String name, int hp) {
+        Animation<TextureRegion> idleAnim = AssetManager.getInstance().getAnimation("fairy_idle_red");
+        Fairy fairy = new Fairy(x, y, name, hp);
+        fairy.setAnimation(idleAnim);
+        return fairy;
+    }
+
+    public static Fairy createFairy(float x, float y, String name, int hp, String keyString) {
+        Animation<TextureRegion> idleAnim = AssetManager.getInstance().getAnimation(keyString);
+        Fairy fairy = new Fairy(x, y, name, hp);
+        fairy.setAnimation(idleAnim);
+        return fairy;
+    }
+
+    public static Boss createBoss(float x, float y, String name, int hp) {
+        Animation<TextureRegion> idleAnim = AssetManager.getInstance().getAnimation("boss_idle");
+        Boss boss = new Boss(x, y, name, hp);
+        boss.setAnimation(idleAnim);
+        return boss;
+    }
+
     public static Item createItem(float x, float y, ItemType itemType) {
-        Item item = new Item(x, y, itemType);
         String key = switch (itemType) {
             case POWER -> "item_power";
             case POINT -> "item_point";
@@ -30,71 +48,32 @@ public class EntityFactory {
             case LIFE  -> "item_life";
         };
         TextureRegion sprite = AssetManager.getInstance().getTextureRegion(key);
+        Item item = new Item(x, y, itemType);
         item.setSprite(sprite);
         return item;
     }
 
-    // Create an enemy bullet (type DANMAKU, speed 0f, sprite bullet_danmaku)
+    public static Bullet createPlayerBullet(float x, float y, int damage, String spriteKey) {
+        String key = (spriteKey != null) ? spriteKey : "bullet_amulet";
+        TextureRegion sprite = AssetManager.getInstance().getTextureRegion(key);
+        Bullet bullet = new Bullet(x, y, BulletType.AMULET, damage);
+        bullet.setSprite(sprite);
+        return bullet;
+    }
 
-    // [MODIFY] Update the Module 8 createEnemyBullet method with the following changes:
-    public static Bullet createEnemyBullet(float x, float y, int damage, String spriteKey) { // Add String spriteKey as a parameter
-        String key = (spriteKey != null) ? spriteKey : "bullet_danmaku"; // Add local String variable key
-        TextureRegion sprite = AssetManager.getInstance().getTextureRegion(key); // Change "bullet_danmaku" to the key variable
+    public static Bullet createPlayerBullet(float x, float y, int damage) {
+        return createPlayerBullet(x, y, damage, "bullet_amulet");
+    }
+
+    public static Bullet createEnemyBullet(float x, float y, int damage, String spriteKey) {
+        String key = (spriteKey != null) ? spriteKey : "bullet_danmaku";
+        TextureRegion sprite = AssetManager.getInstance().getTextureRegion(key);
         Bullet bullet = new Bullet(x, y, 0f, BulletType.DANMAKU, damage);
         bullet.setSprite(sprite);
         return bullet;
     }
 
-    // [ADDITION] Add the following 3-parameter overloaded method (delegating to the 4-parameter method above):
     public static Bullet createEnemyBullet(float x, float y, int damage) {
         return createEnemyBullet(x, y, damage, "bullet_danmaku");
     }
-
-
-    //Missing is based on the package, Boss and Enemies are NOT created yet
-
-    public static Boss createBoss(float x, float y, String name, int hp) {
-        Boss boss = new Boss(x, y, name, hp);
-        Animation<TextureRegion> idleanim = AssetManager.getInstance().getAnimation("boss_idle");
-        boss.setAnimation(idleanim);
-        return boss;
-    }
-
-    public static Fairy createFairy(float x, float y, String name, int hp) {
-        Fairy fairy = new Fairy(x, y, name, hp);
-        Animation<TextureRegion> idleanim = AssetManager.getInstance().getAnimation("fairy_idle_red");
-        fairy.setAnimation(idleanim);
-        return fairy;
-    }
-
-
-    public static Fairy createFairy(float x, float y, String name, int hp, String keyString) {
-        Fairy fairy = new Fairy(x, y, name, hp);
-        Animation<TextureRegion> idleanim = AssetManager.getInstance().getAnimation(keyString);
-        fairy.setAnimation(idleanim);
-        return fairy;
-    }
-
-
-    public static Bullet createPlayerBullet(float x, float y, int damage, String spriteKey) {
-        // AssetManager.getInstance(), then store it in a local variable named `sprite`.
-        TextureRegion sprite = AssetManager.getInstance().getTextureRegion(spriteKey);
-
-        // Create a new Bullet using x, y, BulletType.AMULET, and damage;
-        // store it in a local variable named `bullet`.
-        Bullet bullet = new Bullet(x, y, BulletType.AMULET, damage);
-
-        // Assign sprite to bullet using bullet.setSprite(...).
-        bullet.setSprite(sprite);
-
-        // Return bullet.
-        return bullet;
-        }
-
-    public static Bullet createPlayerBullet(float x, float y, int damage) {
-        // Return the result of calling the previous createPlayerBullet overload with "bullet_amulet" as spriteKey.
-        return createPlayerBullet(x, y, damage, "bullet_amulet");
-    }
-
-
 }

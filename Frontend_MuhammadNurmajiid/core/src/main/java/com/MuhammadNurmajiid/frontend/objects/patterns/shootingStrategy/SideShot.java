@@ -5,6 +5,7 @@ import com.MuhammadNurmajiid.frontend.objects.patterns.ShootingPattern;
 import com.MuhammadNurmajiid.frontend.objects.patterns.bulletStrategy.BulletMovementPattern;
 import com.MuhammadNurmajiid.frontend.systems.BulletManager;
 
+
 /**
  * ShootingStrategy implementation dedicated strictly to starting POSITION on the flanks/sides.
  * 100% stateless Strategy: Purely calculates spawn coordinates and initial launch angles.
