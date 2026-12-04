@@ -1,5 +1,6 @@
 package com.MuhammadNurmajiid.frontend.network;
 
+
 public class ScoreEntry {
     private String scoreId;
     private String playerName;

@@ -89,11 +89,15 @@ public class GameHUD implements GameObserver {
 
     public void render(SpriteBatch batch) {
 // [UPDATE] Inside render(SpriteBatch batch), within the if (font != null) block:
-        if (glyphLayout == null) {
-            glyphLayout = new GlyphLayout();
-        }
+            if (font == null) {
+                font = new BitmapFont();
+            }
+            if (glyphLayout == null) {
+                glyphLayout = new GlyphLayout();
+            }
 
-        font.draw(batch, "=== TOUHOU PRACTICUM ===", 448, 445);
+
+            font.draw(batch, "=== TOUHOU PRACTICUM ===", 448, 445);
         font.draw(batch, "HighScore: " + String.format("%09d", Math.max(score, 999990L)), 448, 415);
         font.draw(batch, "Score:     " + String.format("%09d", score), 448, 385);
         font.draw(batch, "Player:     " + (lives > 0 ? "★ ".repeat(lives) : "GAME OVER"), 448, 355);

@@ -1,6 +1,5 @@
 package com.MuhammadNurmajiid.frontend.states;
 
-// RumiaAttacks.java
 
 import com.MuhammadNurmajiid.frontend.objects.GameObject;
 import com.MuhammadNurmajiid.frontend.objects.patterns.bulletStrategy.BulletMovementPattern;
@@ -35,6 +34,35 @@ public final class RumiaAttacks {
             () -> alternatingRings(player),
             () -> riceSpear(player),
             () -> whip(player, RANDOM.nextBoolean())
+        );
+    }
+
+    public static List<Supplier<Attack>> midbossAttacks(GameObject player) {
+        return List.of(
+            () -> new Attack("Midboss Pattern 1 (Curved Arms)")
+                .at(frames(30), new RingShot(pxPerSec(2.0f), 16, DAMAGE, SPAWN_NORMAL)
+                    .aimedAt(player).withSpriteKey(BLUE))
+                .at(frames(60), new RingShot(pxPerSec(2.0f), 16, DAMAGE, SPAWN_NORMAL)
+                    .withSpriteKey(RED))
+                .thenRest(frames(100)),
+
+            () -> new Attack("Midboss Pattern 2 (Pellet Ring)")
+                .at(frames(40), new RingShot(pxPerSec(3.5f), 24, DAMAGE, SPAWN_FAST)
+                    .withSpriteKey(DARK_RED))
+                .thenRest(frames(80)),
+
+            () -> new Attack("Midboss Pattern 3 (Green & Yellow)")
+                .at(frames(40), new RingShot(pxPerSec(2.5f), 20, DAMAGE, SPAWN_NORMAL)
+                    .withSpriteKey(GREEN))
+                .at(frames(90), new RingShot(pxPerSec(2.5f), 20, DAMAGE, SPAWN_NORMAL)
+                    .withSpriteKey(YELLOW))
+                .thenRest(frames(100)),
+
+            () -> new Attack("Midboss Pattern 4 (Outward Waves)")
+                .at(frames(30), aimedFan(player, pxPerSec(3.0f), 5, 20f, BLUE))
+                .at(frames(60), aimedFan(player, pxPerSec(3.0f), 5, 20f, BLUE))
+                .at(frames(90), aimedFan(player, pxPerSec(3.0f), 5, 20f, BLUE))
+                .thenRest(frames(100))
         );
     }
 
@@ -220,4 +248,5 @@ public final class RumiaAttacks {
     private static float eclDeg(float radians) { return (float) Math.toDegrees(radians); }
     private static float pxPerSec(float pxPerFrame) { return pxPerFrame * 60f; }
     private static float frames(int frames) { return frames / 60f; }
+
 }

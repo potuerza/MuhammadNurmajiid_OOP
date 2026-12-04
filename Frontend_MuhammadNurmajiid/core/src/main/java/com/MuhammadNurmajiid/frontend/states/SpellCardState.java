@@ -2,10 +2,9 @@ package com.MuhammadNurmajiid.frontend.states;
 
 import com.MuhammadNurmajiid.frontend.objects.GameObject;
 import com.MuhammadNurmajiid.frontend.objects.enemies.Boss;
-import com.MuhammadNurmajiid.frontend.systems.EntityFactory;
+import com.MuhammadNurmajiid.frontend.systems.BulletManager;
 import com.MuhammadNurmajiid.frontend.systems.LevelWaveManager;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Supplier;
@@ -32,73 +31,52 @@ public abstract class SpellCardState implements WaveState {
     protected void onSpellStart(Boss boss) {}
     protected void onSpellEnd(LevelWaveManager manager, Boss boss) {}
 
-    // ====================================================
-    // Core Methods
-    // ====================================================
-
-    // TODO: Implement the methods inherited from WaveState, namely:
-
     @Override
     public void onEnter(LevelWaveManager manager) {
         Boss boss = manager.getBoss();
         if (boss == null || boss.isDestroyed()) {
-            EntityFactory.createBoss(320, 464, "Rumia", getStartingLife());
-            assert boss != null;
-            boss.setHp(getStartingLife());
-            if (boss.isfinalPhase()){
-                boss.setSurvivesAtZeroHp(false);
-            }
-            boss.setDamageable(false);
-            boss.setCollidable(true);
-            boss.setMovementPattern((INTRO_SECONDS));
-            onSpellStart();
+            boss = manager.spawnBoss(200, 420, "Rumia", getStartingLife());
         }
-        createAttackBlocks(manager.getPlayer());
+        boss.setHp(getStartingLife());
+        boss.setSurvivesAtZeroHp(!isFinalPhase());
+        boss.setDamageable(false);
+        boss.setCollidable(true);
+        boss.setMovementPattern(BossGlide.home(boss, INTRO_SECONDS));
+        onSpellStart(boss);
+
+        blocks = createAttackBlocks(manager.getPlayer());
+        currentBlock = null;
+        blockIndex = -1;
     }
-
-
-
-    // When entering the State:
-    // 1. Use LevelWaveManager to *get* the `Boss`!
-    // 2. If there is no Boss, or it's destroyed, *spawn* one at coordinates (200, 420) named "Rumia", with HP matching the current spell state's starting life.
-    // 3. Set the boss's current HP to the spell state's starting life. (Unlike Non-Spell: we set the HP, not the *life*!).
-    // 4. Decide whether the boss survives at zero HP:
-    //    if this phase is the *final phase*, then the boss MUST NOT survive at 0 HP!
-    // 5. Make the boss unable to take *damage*, keep it *collidable*, and set its *movementPattern* so the Boss glides to `home` with the duration of `INTRO_SECONDS`. (HINT: Check how you did the movement pattern in NonSpellState!)
-    // 6. Call `onSpellStart(...)`!
-    // 7. Populate the `blocks` variable by creating the *attack blocks* using the player from `manager`.
 
     @Override
     public void update(LevelWaveManager manager, float delta) {
+        phaseTimer += delta;
         Boss boss = manager.getBoss();
-        if (boss != null){
-            boss.setDamageable(true);
-        }
-        if (currentBlock = null || currentBlock.isFinished()){
-            startNextBlock(Boss, boss);
 
+        if (boss != null && !boss.isDestroyed() && phaseTimer >= INTRO_SECONDS) {
+            if (currentBlock == null) {
+                boss.setDamageable(true);
+            }
+            if (currentBlock == null || currentBlock.isFinished()) {
+                startNextBlock(boss);
+            }
+            currentBlock.update(boss, manager.getBulletManager(), delta);
+        }
+
+        float timeout = (manager.getPlayer() == null) ? TEST_TIMEOUT_SECONDS : getTimeoutSeconds();
+        boolean bossDefeated = (boss != null && boss.getHp() <= 0);
+
+        if (bossDefeated || phaseTimer >= timeout) {
+            BulletManager bulletManager = manager.getBulletManager();
+            if (bulletManager != null) {
+                bulletManager.clearEnemyBullets();
+            }
+            onSpellEnd(manager, boss);
+            manager.setState(createNextState());
         }
     }
 
-
-    // When updating:
-    // 1. Increment `phaseTimer` by `delta`.
-    // 2. Fetch the `Boss` from `manager` (just *get*, no need to spawn again).
-    // 3. If the Boss exists (not `null`), is not destroyed, and `phaseTimer >= INTRO_SECONDS`:
-    //    3.1. If `currentBlock` is still `null`, make the boss able to take *damage* again.
-    //    3.2. If `currentBlock` is still `null` OR `currentBlock` is finished, start the next attack block via the provided helper!
-    //    3.3. Update `currentBlock` with `boss`, `bulletManager` from `manager`, and `delta`.
-    // 4. Compute:
-    //    - timeout = (manager.getPlayer() == null) ? TEST_TIMEOUT_SECONDS : getTimeoutSeconds(),
-    //    - bossDefeated = (boss != null && boss.getHp() <= 0).
-    // 5. If `bossDefeated || phaseTimer >= timeout`:
-    //    5.1. If `bulletManager` from `manager` is not `null`, clear enemy bullets.
-    //    5.2. Run `onSpellEnd(...)` with `manager` and `boss`.
-    //    5.3. Create the next state, and switch to it via `manager`.
-
-    // ====================================================
-    // Helper
-    // ====================================================
     private void startNextBlock(Boss boss) {
         boolean firstBlock = (blockIndex < 0);
         blockIndex = (blockIndex + 1) % blocks.size();

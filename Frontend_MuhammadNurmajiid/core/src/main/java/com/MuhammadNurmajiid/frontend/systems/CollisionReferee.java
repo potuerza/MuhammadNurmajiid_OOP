@@ -25,21 +25,23 @@ public class CollisionReferee {
 
             for (GameObject entity : entities) {
                 if (entity instanceof Enemy enemy && !enemy.isDestroyed()) {
-                    if (bullet.getCoreHitbox().overlaps(enemy.getCoreHitbox())) {
-                        System.out.println("[CollisionReferee] Player Bullet hit " + enemy.getName() + " for " + bullet.getDamage() + " DMG!");
-                        boolean defeated = enemy.takeDamage(bullet.getDamage());
-                        if (defeated) {
-                            player.addScore(enemy.getScoreValue());
-                            ItemType dropType = null;
-                            if (enemy.getItemDrop() != null) {
-                                dropType = enemy.getItemDrop();
-                            } else if (defeatCounter++ % 3 == 0) {
-                                dropType = (itemDropCount++ % 2 == 0) ? ItemType.POWER : ItemType.POINT;
-                            }
-                            if (dropType != null) {
-                                Item drop = EntityFactory.createItem(enemy.getX(), enemy.getY(), dropType);
-                                newDrops.add(drop);
-                                System.out.println("[CollisionReferee] Defeated " + enemy.getName() + "! Dropped " + dropType + " item at (" + enemy.getX() + ", " + enemy.getY() + ")");
+                    if (bullet.getShotHitbox().overlaps(enemy.getShotHitbox())) {
+                        if (enemy.isDamageable()) {
+                            System.out.println("[CollisionReferee] Player Bullet hit " + enemy.getName() + " for " + bullet.getDamage() + " DMG!");
+                            boolean defeated = enemy.takeDamage(bullet.getDamage());
+                            if (defeated) {
+                                player.addScore(enemy.getScoreValue());
+                                ItemType dropType = null;
+                                if (enemy.getItemDrop() != null) {
+                                    dropType = enemy.getItemDrop();
+                                } else if (defeatCounter++ % 3 == 0) {
+                                    dropType = (itemDropCount++ % 2 == 0) ? ItemType.POWER : ItemType.POINT;
+                                }
+                                if (dropType != null) {
+                                    Item drop = EntityFactory.createItem(enemy.getX(), enemy.getY(), dropType);
+                                    newDrops.add(drop);
+                                    System.out.println("[CollisionReferee] Defeated " + enemy.getName() + "! Dropped " + dropType + " item at (" + enemy.getX() + ", " + enemy.getY() + ")");
+                                }
                             }
                         }
 

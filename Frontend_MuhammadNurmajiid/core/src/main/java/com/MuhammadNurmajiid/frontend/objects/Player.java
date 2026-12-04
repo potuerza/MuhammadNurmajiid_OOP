@@ -492,6 +492,7 @@ public class Player extends EntityShooter {
     }
 
     public void loseLife(BulletManager bulletManager, List<GameObject> entities) {
+        AudioManager.getInstance().playSound("sfx_enemy_die");
         this.lives--;
         notifyLivesChanged();
 

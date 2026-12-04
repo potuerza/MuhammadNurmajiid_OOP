@@ -53,7 +53,7 @@ public class FairyWaveState implements WaveState {
                 || waveTimer > 33.5f;
 
         if (waveFinished) {
-            manager.setState(new BossPhase1State());
+            manager.setState(new MidbossWaveState());
         }
     }
 

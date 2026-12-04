@@ -32,6 +32,7 @@ public class StageFacade {
         player = EntityFactory.createPlayer(
             200, 50, "Reimu Hakurei", 100, 0, 3
         );
+        player.registerObserver(hud);
         entities.add(player);
         bulletManager.setEntities(entities);
         inputHandler.setEntities(entities);

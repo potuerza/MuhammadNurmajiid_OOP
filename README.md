@@ -1,14 +1,6 @@
-# Testing for AA7
+# AA10, ONLY IMPLEMENTED TYPE 1
 
 
 
-git add .
-
-
-
-git commit  -m "
-
-
-
-git push origin main
+Link: https://youtu.be/VXZ8vSRWaTQ
 
